@@ -1,0 +1,9 @@
+{
+  "name": "undercover",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test"
+  }
+}
