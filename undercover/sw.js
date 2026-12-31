@@ -1,5 +1,5 @@
 // Réseau d'abord, copie locale hors ligne.
-const CACHE = 'undercover-1';
+const CACHE = 'undercover-2';
 const FILES = ['./', 'style.css', 'words.js', 'engine.js', 'avatars.js', 'app.js', 'manifest.webmanifest', 'fonts/bowlby.woff2', 'fonts/rubik.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('undercover-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

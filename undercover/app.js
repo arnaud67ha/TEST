@@ -17,9 +17,9 @@ const POWER = {
 };
 
 const fresh = () => ({
-  screen: 'home', games: 0, custom: [], used: [], game: null,
+  screen: 'home', games: 0, custom: [], used: [], gagesUsed: [], game: null,
   roster: Array.from({ length: 5 }, (_, i) => ({ id: uid(), name: '', av: i, score: 0, wins: 0 })),
-  cfg: { auto: true, u: 1, w: 1, packs: PACKS.filter(p => p.id !== 'soiree').map(p => p.id), lovers: false, revenge: false, fool: false, mime: false, secret: false, timer: 0 },
+  cfg: { auto: true, u: 1, w: 1, packs: PACKS.filter(p => p.id !== 'soiree' && !p.adult).map(p => p.id), adult: false, gages: true, lovers: false, revenge: false, fool: false, mime: false, secret: false, timer: 0 },
 });
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 let S = fresh();
@@ -30,7 +30,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const label = r => r.name.trim() || `Joueur ${S.roster.indexOf(r) + 1}`;
 const G = () => S.game;
 const who = id => Engine.byId(G(), id);
-const pool = () => [...PACKS.filter(p => S.cfg.packs.includes(p.id)).flatMap(p => p.pairs), ...(S.cfg.packs.includes('custom') ? S.custom : [])];
+const packs = () => PACKS.filter(p => !p.adult || S.cfg.adult);
+const pool = () => [...packs().filter(p => S.cfg.packs.includes(p.id)).flatMap(p => p.pairs), ...(S.cfg.packs.includes('custom') ? S.custom : [])];
 const fixRoles = () => Object.assign(S.cfg, S.cfg.auto ? Engine.suggest(S.roster.length) : Engine.clampRoles(S.roster.length, S.cfg.u, S.cfg.w));
 
 const top = (title, act = 'go', arg = 'home') => `<div class="top">${icon('back', act, 'Retour', arg)}<span class="grow">${title}</span></div>`;
@@ -41,10 +42,11 @@ const sw = (k, title, text, off) => `<label class="opt"><div class="grow"><b>${t
 const V = {
   home: () => ['', `${Avatars.lineup()}<div class="col home">
     <h1 tabindex="-1">Undercover</h1>
-    <p>Tout le monde a le même mot, sauf les infiltrés. Un indice chacun, puis on vote.</p>
+    ${S.cfg.adult ? '<p><b class="tag big">Extrême 18+</b></p><p>Mots crus, gages osés. Chacun peut refuser un gage, sans se justifier.</p>' : '<p>Tout le monde a le même mot, sauf les infiltrés. Un indice chacun, puis on vote.</p>'}
     <div class="stack">
       ${G() && G().phase !== 'end' ? `<button class="btn hot" data-a="go" data-v="game">Reprendre la partie</button><button class="btn" data-a="go" data-v="setup">Nouvelle partie</button>` : `<button class="btn" data-a="go" data-v="setup">Jouer</button>`}
       <div class="nav"><button class="btn alt" data-a="go" data-v="rules">Règles</button><button class="btn alt" data-a="go" data-v="scores">Scores</button><button class="btn alt" data-a="go" data-v="words">Mes mots</button></div>
+      <button class="btn line" data-a="adult">${S.cfg.adult ? 'Revenir au mode classique' : 'Mode extrême 18+'}</button>
     </div></div>`],
 
   setup: () => {
@@ -62,10 +64,11 @@ const V = {
         ${count('u', 'Undercover', 'Reçoit un mot proche, sans le savoir.')}${count('w', 'Mr. White', 'Ne reçoit aucun mot et le sait.')}
         ${c.auto ? '<p class="small">Répartition conseillée pour ce nombre de joueurs.</p>' : '<button class="link" data-a="auto">Revenir à la répartition conseillée</button>'}</section>
     </div><div class="stack">
-      <section class="card"><h2>${plural(total, 'paire')} de mots</h2><div class="seg">${PACKS.map(p => [p.id, p.name]).concat(S.custom.length ? [['custom', `Mes mots (${S.custom.length})`]] : []).map(([id, name]) => `<button class="chip" data-a="pack" data-v="${id}" aria-pressed="${c.packs.includes(id)}">${name}</button>`).join('')}</div></section>
+      <section class="card"><h2>${plural(total, 'paire')} de mots</h2><div class="seg">${packs().map(p => [p.id, p.name]).concat(S.custom.length ? [['custom', `Mes mots (${S.custom.length})`]] : []).map(([id, name]) => `<button class="chip" data-a="pack" data-v="${id}" aria-pressed="${c.packs.includes(id)}">${name}</button>`).join('')}</div></section>
       <section class="card"><h2>Pouvoirs et variantes</h2>
         ${few ? `<p class="small">Les trois pouvoirs demandent au moins ${Engine.MIN_POWERS} joueurs.</p>` : ''}
         ${['lovers', 'revenge', 'fool'].map(k => sw(k, ...POWER[k === 'lovers' ? 'lover' : k], few)).join('')}
+        ${c.adult ? sw('gages', 'Gages osés', 'Chaque personne éliminée reçoit un gage, qu’elle peut refuser.') : ''}
         ${sw('mime', 'Mime', 'À chaque tour, une personne au hasard mime son indice.')}
         ${sw('secret', 'Vote secret', 'Le téléphone passe de main en main pour voter.')}
         <div class="opt" style="display:block"><b style="margin-bottom:8px">Minuteur de débat</b><div class="seg">${[0, 1, 2, 3, 5].map(m => `<button class="chip" data-a="timer" data-v="${m}" aria-pressed="${c.timer === m}">${m ? m + ' min' : 'Aucun'}</button>`).join('')}</div></div></section>
@@ -144,7 +147,8 @@ const P = {
     return ['dark', `<div class="col">${gameTop(`Tour ${g.round}`)}<div class="col mid" style="padding:0"><div class="hero">${Avatars.svg(p.av)}</div>
       <h1 tabindex="-1">${esc(p.name)} ${c === 'love' ? 'sort par amour' : c === 'revenge' ? 'est victime de la vengeance' : 'quitte la partie'}</h1><div class="stamp">${ROLE[p.role]}</div>
       ${p.power ? `<p>Pouvoir : ${POWER[p.power][0].toLowerCase()}.${p.foolWin ? ` Coup réussi, ${Engine.POINTS.fool} points !` : ''}</p>` : ''}<p>${p.role === 'C' ? 'Aïe, c’était quelqu’un de votre camp.' : p.role === 'U' ? 'Bien vu, un infiltré de moins.' : 'Il lui reste une chance : deviner le mot des civils.'}</p>
-      <button class="btn" data-a="next">Continuer</button></div></div>`];
+      ${g.step.gage ? `<section class="card gage"><h2>Gage pour ${esc(p.name)}</h2><p>${g.step.gage}</p><button class="link" data-a="gage">Un autre gage</button></section>` : ''}
+      <button class="btn" data-a="next">${g.step.gage ? 'Gage fait ou refusé' : 'Continuer'}</button></div></div>`];
   },
   guess: g => {
     const p = who(g.step.id);
@@ -169,13 +173,20 @@ const render = (move = false) => {
   const [cls, html] = V[S.screen]();
   const keep = document.activeElement?.closest('#app') && !move ? document.activeElement : null;
   const sel = keep?.id ? '#' + CSS.escape(keep.id) : keep?.dataset.a ? `[data-a="${keep.dataset.a}"][data-v="${keep.dataset.v ?? ''}"]` : null;
-  document.body.className = cls;
+  document.body.className = cls || (S.cfg.adult ? 'hard' : '');
   $('#app').innerHTML = html;
   if (move) { scrollTo(0, 0); $('h1')?.focus({ preventScroll: true }); } else if (sel) $(sel)?.focus({ preventScroll: true });
   save();
 };
 const show = screen => { S.screen = screen; ui.pick = null; render(true); };
-const step = () => { stopClock(); Object.assign(ui, { pick: null, seen: false, ready: false, left: S.cfg.timer * 60 }); bank(); render(true); };
+// Un gage ne revient pas avant que tous soient passés.
+const drawGage = () => {
+  let left = GAGES.filter(x => !S.gagesUsed.includes(x));
+  if (!left.length) { S.gagesUsed = []; left = GAGES; }
+  G().step.gage = Engine.shuffle(left)[0];
+  S.gagesUsed.push(G().step.gage);
+};
+const step = () => { stopClock(); Object.assign(ui, { pick: null, seen: false, ready: false, left: S.cfg.timer * 60 }); if (G()?.phase === 'out' && S.cfg.adult && S.cfg.gages) drawGage(); bank(); render(true); };
 // Les points sont versés une seule fois, à l'arrivée sur l'écran de fin.
 const bank = () => {
   const g = G();
@@ -223,6 +234,14 @@ const start = () => {
 
 const A = {
   go: v => show(v),
+  adult: () => {
+    if (!S.cfg.adult) return confirmBox('Réservé aux adultes', 'Mots sexuels explicites, humour noir et gages osés. Tout le monde autour de la table a 18 ans ou plus et accepte de jouer ainsi ?', 'Oui, tous majeurs et d’accord', 'adultOn');
+    S.cfg.adult = false;
+    S.cfg.packs = S.cfg.softPacks || fresh().cfg.packs;
+    render(true);
+  },
+  adultOn: () => { $('#dlg').close(); S.cfg.softPacks = S.cfg.packs; S.cfg.adult = true; S.cfg.packs = ['soiree', 'hard', 'extreme']; render(true); },
+  gage: () => { drawGage(); render(); },
   shut: () => $('#dlg').close(),
   start: () => (G() && G().phase !== 'end' ? confirmBox('Une partie est en cours', 'Elle sera abandonnée, sans aucun point.', 'Nouvelle partie', 'restart') : start()),
   restart: () => { $('#dlg').close(); start(); },
